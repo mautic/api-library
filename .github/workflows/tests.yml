@@ -51,7 +51,7 @@ jobs:
       with:
         php-version: 8.4
         ini-values: session.save_handler=redis, session.save_path="tcp://127.0.0.1:6379"
-        extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, mysql, pdo_mysql, redis
+        extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, mysql, pdo_mysql, redis, imap, zip
         coverage: pcov
 
     - name: Set SYMFONY_ENV to test
@@ -61,8 +61,11 @@ jobs:
       # We need the sed command at the bottom to set the PHP session save path to a directory that's writable for PHP
       # NOTE: update the PHP version below as well if you're updating PHP!
       run: |
+        # PHP 8.4 for Apache comes from the ondrej/php PPA; setup-php installs its own PHP for the CLI
+        sudo add-apt-repository -y ppa:ondrej/php
         sudo apt-get update -o Acquire::Retries=3
-        sudo apt-get install -y --no-install-recommends apache2 libapache2-mod-php8.4
+        sudo apt-get install -y --no-install-recommends apache2 libapache2-mod-php8.4 \
+          php8.4-bcmath php8.4-curl php8.4-gd php8.4-imap php8.4-intl php8.4-mbstring php8.4-mysql php8.4-redis php8.4-xml php8.4-zip
         
         sudo a2enmod rewrite
         sudo sed -i 's,^session.save_handler =.*$,session.save_handler = redis,' /etc/php/8.4/apache2/php.ini
