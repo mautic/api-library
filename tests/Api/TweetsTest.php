@@ -16,6 +16,11 @@ class TweetsTest extends MauticApiTestCase
     public function setUp(): void
     {
         $this->api         = $this->getContext('tweets');
+
+        if ((int) $this->mauticVersion >= 8) {
+            $this->markTestSkipped('Mautic 8 removed the Social integrations, including the tweets API.');
+        }
+
         $this->testPayload = [
             'name'        => 'API test',
             'text'        => 'API test tweet',

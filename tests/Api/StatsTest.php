@@ -103,6 +103,11 @@ class StatsTest extends MauticApiTestCase
             sort($expectedTables);
         }
 
+        // Mautic 8 removed the Social integrations, including their tweet stats
+        if ((int) $this->mauticVersion >= 8) {
+            $expectedTables = array_values(array_diff($expectedTables, ['tweet_stats']));
+        }
+
         $tables = $this->getTableList();
         $this->assertTrue(!empty($tables));
         $this->assertSame(
