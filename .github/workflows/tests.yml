@@ -49,9 +49,9 @@ jobs:
     - name: Setup PHP, with composer and extensions
       uses: shivammathur/setup-php@v2
       with:
-        php-version: 8.2
+        php-version: 8.4
         ini-values: session.save_handler=redis, session.save_path="tcp://127.0.0.1:6379"
-        extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, mysql, pdo_mysql
+        extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite, mysql, pdo_mysql, redis, imap, zip
         coverage: pcov
 
     - name: Set SYMFONY_ENV to test
@@ -61,15 +61,21 @@ jobs:
       # We need the sed command at the bottom to set the PHP session save path to a directory that's writable for PHP
       # NOTE: update the PHP version below as well if you're updating PHP!
       run: |
+        # PHP 8.4 for Apache comes from packages.sury.org (see https://packages.sury.org/php/README.txt);
+        # setup-php installs its own PHP for the CLI
+        curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb
+        sudo dpkg -i /tmp/debsuryorg-archive-keyring.deb
+        printf 'Types: deb\nURIs: https://packages.sury.org/php/\nSuites: %s\nComponents: main\nSigned-By: /usr/share/keyrings/debsuryorg-archive-keyring.gpg\n' "$(. /etc/os-release && echo "$VERSION_CODENAME")" | sudo tee /etc/apt/sources.list.d/php.sources
         sudo apt-get update -o Acquire::Retries=3
-        sudo apt-get install -y --no-install-recommends apache2 libapache2-mod-php8.3
+        sudo apt-get install -y --no-install-recommends apache2 libapache2-mod-php8.4 \
+          php8.4-bcmath php8.4-curl php8.4-gd php8.4-imap php8.4-intl php8.4-mbstring php8.4-mysql php8.4-redis php8.4-xml php8.4-zip
         
         sudo a2enmod rewrite
-        sudo sed -i 's,^session.save_handler =.*$,session.save_handler = redis,' /etc/php/8.3/apache2/php.ini
-        sudo sed -i 's,^;session.save_path =.*$,session.save_path = "tcp://127.0.0.1:6379",' /etc/php/8.3/apache2/php.ini
-        sudo sed -i 's,^memory_limit =.*$,memory_limit = 256M,' /etc/php/8.3/apache2/php.ini
+        sudo sed -i 's,^session.save_handler =.*$,session.save_handler = redis,' /etc/php/8.4/apache2/php.ini
+        sudo sed -i 's,^;session.save_path =.*$,session.save_path = "tcp://127.0.0.1:6379",' /etc/php/8.4/apache2/php.ini
+        sudo sed -i 's,^memory_limit =.*$,memory_limit = 256M,' /etc/php/8.4/apache2/php.ini
         sudo service apache2 restart
-        cat /etc/php/8.3/apache2/php.ini | grep session
+        cat /etc/php/8.4/apache2/php.ini | grep session
 
     - name: Install dependencies
       run: |
@@ -111,7 +117,8 @@ jobs:
         else
             cp $GITHUB_WORKSPACE/.github/ci-files/local_5.php ./config/local.php
             php bin/console mautic:install http://localhost/ --force --env=test
-            echo "MAUTIC_VERSION=5" >> $GITHUB_ENV
+            # The major version Mautic requires of its own core-lib package, e.g. "^8.0" -> 8
+            echo "MAUTIC_VERSION=$(jq -r '.require["mautic/core-lib"] | ltrimstr("^") | split(".")[0]' composer.json)" >> $GITHUB_ENV
         fi
         
         php bin/console cache:warmup --no-interaction --env=test
